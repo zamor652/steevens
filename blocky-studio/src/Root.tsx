@@ -21,8 +21,8 @@ export const Root: React.FC = () => (
     <Composition
       id="Final" component={Final} fps={30} width={720} height={960} durationInFrames={30} defaultProps={SAMPLE}
       calculateMetadata={({ props }) => {
-        const s = props.shots as unknown as { width?: number; height?: number };
-        return { durationInFrames: 900, fps: 30, width: s.width ?? 720, height: s.height ?? 960 };
+        const s = props.shots as unknown as { width?: number; height?: number; durationInFrames?: number };
+        return { durationInFrames: s.durationInFrames ?? 900, fps: 30, width: s.width ?? 720, height: s.height ?? 960 };
       }}
     />
     {/* Preview sheets. --props=projects/<name>/sheet.json (from scripts/sheet-props.ts) shows your own cast. */}

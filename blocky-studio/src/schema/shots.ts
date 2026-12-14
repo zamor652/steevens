@@ -60,6 +60,8 @@ export const shotSpec = z.object({
 }).strict();
 
 export const shotsFile = z.object({ fps: z.literal(30), width: z.number().int(), height: z.number().int(), shots: z.array(shotSpec).min(1),
+  /** exact length of the composition in frames; defaults to 900 in Root.tsx */
+  durationInFrames: z.number().int().positive().optional(),
   /** the characters of this video (same format as cast.json); optional */
   cast: castFile.optional() }).strict();
 export type ShotSpec = z.infer<typeof shotSpec>;
