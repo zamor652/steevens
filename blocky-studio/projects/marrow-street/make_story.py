@@ -176,6 +176,11 @@ def PORCH(x, y, z):
 def DOOR(x, z):
     return [dict(shape="box", pos=[x, 1.95, z], size=[2.4, 3.9, 0.22], color="#6a3f28"),
             dict(shape="box", pos=[x + 0.95, 1.95, z - 0.17], size=[0.16, 0.16, 0.1], color="#e8c060", glow=0.5)]
+def HOUSE(x, z):
+    return [dict(shape="box", pos=[x, 2.6, z - 0.35], size=[6.4, 5.2, 0.45], color="#4a4038"),
+            dict(shape="box", pos=[x - 2.1, 3.0, z - 0.1], size=[1.2, 1.4, 0.1], color="#ffd27a", glow=0.6),
+            dict(shape="box", pos=[x + 2.1, 3.0, z - 0.1], size=[1.2, 1.4, 0.1], color="#ffd27a", glow=0.6),
+            dict(shape="box", pos=[x, 5.35, z - 0.45], size=[7.0, 0.5, 1.8], color="#5a2a22")]
 def TABLE(x, z):
     return [dict(shape="box", pos=[x, 1.02, z], size=[5.0, 0.22, 2.2], color="#7a5638"),
             dict(shape="box", pos=[x - 2.2, 0.5, z - 0.7], size=[0.18, 1.0, 0.18], color="#5a3a24"),
@@ -225,12 +230,12 @@ S("rule", 18, "street", [A("ada", -1.5, -6, 15, "angryTalk")], sc(), sound="hit"
   sfx=[{"type": "click", "at": 0}])
 S("twelve", 23, "plaza", [A("mayor", 0, 0, 10, "angryTalk"), A("ada", 3.2, -0.5, 25, "worried", talk=False)],
   pm(), crowds=CPZ(3, 18), sfx=[{"type": "bell_pop", "at": 0, "gain": -3}])
-S("house", 27, "dusk", [A("ada", 2.6, -7.0, 160, "worried")],
+S("house", 27, "dusk", [A("ada", 2.2, -7.6, 165, "worried")],
   med(4.6, -9.8, side=3, dist=13, push=0.14),
-  vfx=[props(*PORCH(4.6, 5.1, -9.6)), props(*DOOR(4.6, -9.8))],
+  vfx=[props(*HOUSE(4.6, -10.0), *PORCH(4.6, 5.1, -9.6), *DOOR(4.6, -9.8))],
   crowds=CST(4, 14, "worried", 0.2), sfx=[{"type": "transition", "at": 0, "gain": -4}])
-S("porch", 32, "dusk", [], cam([4.6, 3.9, -6.0], [4.6, 4.2, -9.6], push=0.1),
-  vfx=[props(*PORCH(4.6, 5.1, -9.6)), props(*DOOR(4.6, -9.8))],
+S("porch", 32, "dusk", [], cam([4.6, 3.5, -9.7], [4.6, 4.9, -1.2], push=0.12),
+  vfx=[props(*HOUSE(4.6, -10.0), *PORCH(4.6, 5.1, -9.6), *DOOR(4.6, -9.8))],
   sfx=[{"type": "pop_soft_in", "at": 0, "gain": -2}])
 S("sleep", 37, "kitchen", [A("ada", -4, -6, 20, "eyesClosedTalk", clips=[("walk", 37)],
                             path=steps(37, 39, -4, -6, 2, -6))], kc(),
@@ -288,8 +293,8 @@ S("soup", 105, "kitchen", [A("mom", -4, -6, 10, "dotSmile"), A("ada", -1.2, -6, 
   sfx=[{"type": "transition", "at": 0, "gain": -4},
        {"type": "pop_soft_in", "at": 0, "gain": -3}])
 S("door", 111, "night", [A("ada", 4.6, -9.4, 180, "dotSmile", clips=[("reachForward", 112)])],
-  med(4.6, -9.8, side=2.2, dist=9.5, push=0.12),
-  vfx=[props(*DOOR(4.6, -9.8)), props(*PORCH(4.6, 5.1, -9.6))],
+  med(4.6, -9.8, side=3.5, dist=14, push=0.1),
+  vfx=[props(*HOUSE(4.6, -10.0), *PORCH(4.6, 5.1, -9.6), *DOOR(4.6, -9.8))],
   sfx=[{"type": "click", "at": 0, "gain": 0}])
 S("followed", 115, "night", [A("ada", -0.8, -6, 0, "dotSmile", clips=[("walk", 115)],
                                path=steps(115, 118, -0.8, -6, 0.6, -6)),
@@ -300,7 +305,7 @@ S("followed", 115, "night", [A("ada", -0.8, -6, 0, "dotSmile", clips=[("walk", 1
 S("bofirst", 118, "night", [A("bully", 1.4, -4.2, 10, "deadpan")], med(1.4, -4.2, side=2.2, dist=9, push=0.12),
   sfx=[{"type": "pop_soft", "at": 0, "gain": -3}])
 S("now", 122, "night", [A("ada", -1.2, -6, 10, "dotSmile")], sw(push=0.08),
-  vfx=[props(*PORCH(4.6, 5.1, -9.6)), props(*DOOR(4.6, -9.8))],
+  vfx=[props(*HOUSE(4.6, -10.0), *PORCH(4.6, 5.1, -9.6), *DOOR(4.6, -9.8))],
   crowds=CST(14, 26, "cheer", 0.5),
   sfx=[{"type": "crowd_cheer", "at": 0, "dur": "shot", "gain": -7}])
 S("noon", 133, "street", [A("ada", -1.5, -6, 15, "dotSmile")], sc(),
