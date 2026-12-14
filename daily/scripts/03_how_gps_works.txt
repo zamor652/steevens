@@ -1,0 +1,2 @@
+TITLE: How GPS knows where you are
+Your phone does not send a signal to space to find you. It listens. About thirty satellites circle Earth, each broadcasting the exact time. Your phone measures how long each signal takes to arrive. A tiny delay means a satellite is far away; a shorter delay means it is closer. With four satellites, the phone solves for your position and the clock error. That is how it knows your street, your speed, and which way you are facing.

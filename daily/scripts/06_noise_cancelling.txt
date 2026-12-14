@@ -1,0 +1,2 @@
+TITLE: How noise cancelling works
+Your headphones listen to the world. A tiny microphone captures the noise around you, and a chip creates the exact opposite sound wave. When the two waves meet, they cancel each other out. This works best for steady sounds like engines, fans, and traffic. Sudden noises, like a voice or a door slam, are harder to erase. That is why noise cancelling makes a plane feel quiet, but you can still hear someone call your name.

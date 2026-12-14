@@ -28,7 +28,13 @@ type Built = { stage: Stage; spec: ShotSpec; start: number; update: (local: numb
 const buildShot = (e: Engine, spec: ShotSpec, start: number, index: number, CAST: ReturnType<typeof castFile.parse>): Built => {
   const scene = new THREE.Scene();
   const camera = e.makeCamera(spec.camera.fov ?? 47);
-  const look = { ...looks.get(spec.look), ...(spec.lookOverrides as object | undefined) } as ReturnType<typeof looks.get>;
+  const base = looks.get(spec.look);
+  const ov = spec.lookOverrides as { post?: object } | undefined;
+  const look = {
+    ...base,
+    ...(spec.lookOverrides as object | undefined),
+    ...(base.post || ov?.post ? { post: { ...(base.post ?? {}), ...(ov?.post ?? {}) } } : {}),
+  } as ReturnType<typeof looks.get>;
   const focus = spec.actors[0] ? new THREE.Vector3(spec.actors[0].pos[0], 2, spec.actors[0].pos[1]) : new THREE.Vector3(0, 2, 0);
   applyLook(scene, look, spec.shadow ? new THREE.Vector3(...spec.shadow.focus) : focus, spec.shadow?.extent ?? 14);
   const setFx = sets.get(spec.set)(scene, spec.setParams ?? {}, index * 7919 + 13) ?? [];

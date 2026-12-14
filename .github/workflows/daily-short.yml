@@ -1,0 +1,227 @@
+name: daily-short
+
+# 8:10 in Montreal. GitHub cron is UTC and has no DST, so we fire at both
+# 12:10 and 13:10 UTC and the prepare job only proceeds when it is 08:xx local.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "10 12 * * *"
+    - cron: "10 13 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-short
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      run: ${{ steps.when.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is it 8am in Montreal (or a manual run)?
+        id: when
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            r=true
+          elif [ "$(TZ=America/Toronto date +%H)" = "08" ]; then
+            r=true
+          else
+            r=false
+          fi
+          echo "run=$r" >> "$GITHUB_OUTPUT"
+          echo "local time: $(TZ=America/Toronto date '+%F %H:%M %Z') -> run=$r"
+
+      - if: steps.when.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: blocky-studio/package-lock.json
+
+      - if: steps.when.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - if: steps.when.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-small-${{ runner.os }}
+
+      - if: steps.when.outputs.run == 'true'
+        name: Python deps (alignment)
+        run: pip install faster-whisper numpy imageio-ffmpeg
+
+      - if: steps.when.outputs.run == 'true'
+        name: Node deps
+        working-directory: blocky-studio
+        run: npm ci
+
+      - if: steps.when.outputs.run == 'true'
+        name: Write the script, voice it, build the project
+        working-directory: blocky-studio
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+        run: bash scripts/prepare_daily.sh
+
+      - if: steps.when.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-setup
+          path: |
+            blocky-studio/projects/daily
+            blocky-studio/public/audio/daily.wav
+            daily/meta.json
+          retention-days: 3
+
+  render:
+    needs: prepare
+    if: needs.prepare.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: daily-setup
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: blocky-studio/package-lock.json
+
+      - name: Install Chrome libs
+        run: |
+          sudo apt-get update -y
+          for p in libnss3 libatk1.0-0t64 libatk1.0-0 libatk-bridge2.0-0t64 libatk-bridge2.0-0 \
+                   libcups2t64 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
+                   libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libasound2; do
+            sudo apt-get install -y --no-install-recommends "$p" >/dev/null 2>&1 || true
+          done
+
+      - name: Render chunk
+        working-directory: blocky-studio
+        run: |
+          I=${{ matrix.chunk }}
+          START=$(( I * 900 / 8 ))
+          END=$(( (I + 1) * 900 / 8 - 1 ))
+          echo "chunk $I -> frames $START-$END"
+          npx remotion render src/index.ts Final "../chunk_$I.mp4" \
+            --frames=$START-$END \
+            --props=projects/daily/final_noao.json \
+            --gl=swangle --concurrency=3 --timeout=300000 --muted --log=info
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: chunk_${{ matrix.chunk }}.mp4
+          retention-days: 1
+
+  merge:
+    needs: [prepare, render]
+    if: needs.prepare.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      video_url: ${{ steps.rel.outputs.video_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: daily-setup
+      - uses: actions/download-artifact@v4
+        with:
+          path: chunks
+          pattern: chunk-*
+          merge-multiple: true
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -y && sudo apt-get install -y ffmpeg
+
+      - name: Merge chunks and mux audio
+        run: |
+          cd chunks
+          ls -1 chunk_*.mp4 | sort -V | sed "s/^/file '/; s/$/'/" > list.txt
+          cat list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -c copy ../video.mp4 || \
+            ffmpeg -y -f concat -safe 0 -i list.txt -c:v libx264 -crf 18 -pix_fmt yuv420p ../video.mp4
+          cd ..
+          ffmpeg -y -i video.mp4 -i blocky-studio/public/audio/daily.wav \
+            -c:v copy -c:a aac -b:a 192k -af apad -t 30 -movflags +faststart out_full_video.mp4
+          ffprobe -v error -show_entries format=duration:stream=codec_type,codec_name,width,height,r_frame_rate,nb_frames \
+            -of default=nw=1 out_full_video.mp4
+
+      - name: Public release asset (the URL Instagram needs)
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATE=$(TZ=America/Toronto date +%F)
+          TAG="daily-$DATE"
+          gh release create "$TAG" out_full_video.mp4 \
+            --title "Daily Short $DATE" \
+            --notes "Auto-generated 30 s explainer for $DATE." 2>/dev/null || \
+            gh release upload "$TAG" out_full_video.mp4 --clobber
+          echo "video_url=https://github.com/${{ github.repository }}/releases/download/$TAG/out_full_video.mp4" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-video
+          path: out_full_video.mp4
+          retention-days: 7
+
+  publish:
+    needs: [prepare, merge]
+    if: needs.prepare.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: daily-video
+      - uses: actions/download-artifact@v4
+        with:
+          name: daily-setup
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install publishing deps
+        run: pip install google-api-python-client google-auth
+
+      - name: YouTube
+        continue-on-error: true
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python blocky-studio/scripts/publish_youtube.py out_full_video.mp4 daily/meta.json
+
+      - name: TikTok
+        continue-on-error: true
+        env:
+          TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+        run: python blocky-studio/scripts/publish_tiktok.py out_full_video.mp4 daily/meta.json
+
+      - name: Instagram
+        continue-on-error: true
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          VIDEO_URL: ${{ needs.merge.outputs.video_url }}
+        run: python blocky-studio/scripts/publish_instagram.py "$VIDEO_URL" daily/meta.json

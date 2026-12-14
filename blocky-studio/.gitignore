@@ -4,6 +4,8 @@ out/
 .env
 .env.local
 public/audio/shadows-trade-names.wav
+public/audio/daily.wav
+projects/daily/
 projects/*/final.json
 projects/*/sheet.json
 projects/*/storyboard.json
