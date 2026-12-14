@@ -2,6 +2,13 @@ name: render-short
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - blocky-studio/projects/shadows-short/**
+      - blocky-studio/src/**
+      - blocky-studio/public/audio/shadows-short.wav
+      - .github/workflows/render-short.yml
 
 jobs:
   render:
