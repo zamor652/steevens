@@ -1,0 +1,78 @@
+name: render-short
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: blocky-studio/package-lock.json
+      - name: Install packages
+        working-directory: blocky-studio
+        run: npm ci
+      - name: Install Chrome libs
+        run: |
+          sudo apt-get update -y
+          for p in libnss3 libatk1.0-0t64 libatk1.0-0 libatk-bridge2.0-0t64 libatk-bridge2.0-0 \
+                   libcups2t64 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
+                   libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libasound2; do
+            sudo apt-get install -y --no-install-recommends "$p" >/dev/null 2>&1 || true
+          done
+      - name: Render chunk
+        working-directory: blocky-studio
+        run: |
+          I=${{ matrix.chunk }}
+          START=$(( I * 900 / 8 ))
+          END=$(( (I + 1) * 900 / 8 - 1 ))
+          echo "chunk $I -> frames $START-$END"
+          npx remotion render src/index.ts Final "../chunk_$I.mp4" \
+            --frames=$START-$END \
+            --props=projects/shadows-short/final_noao.json \
+            --gl=swangle --concurrency=1 --timeout=300000 --muted --log=info
+      - name: Upload chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: chunk_${{ matrix.chunk }}.mp4
+          retention-days: 1
+
+  merge:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: chunks
+          pattern: chunk-*
+          merge-multiple: true
+      - name: Merge and mux audio
+        run: |
+          cd chunks
+          ls -1 chunk_*.mp4 | sort -V | sed "s/^/file '/; s/$/'/" > list.txt
+          cat list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -c copy ../video.mp4 || \
+            ffmpeg -y -f concat -safe 0 -i list.txt -c:v libx264 -crf 18 -pix_fmt yuv420p ../video.mp4
+          cd ..
+          ffmpeg -y -i video.mp4 -i blocky-studio/public/audio/shadows-short.wav \
+            -c:v copy -c:a aac -b:a 192k -af apad -t 30 -movflags +faststart out_full_video.mp4
+          ffprobe -v error -show_entries format=duration:stream=codec_type,codec_name,width,height,r_frame_rate,nb_frames \
+            -of default=nw=1 out_full_video.mp4
+      - name: Upload video
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-video
+          path: out_full_video.mp4
+          retention-days: 7

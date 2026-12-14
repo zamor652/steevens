@@ -1,0 +1,10 @@
+node_modules/
+out/
+.venv/
+.env
+.env.local
+public/audio/shadows-trade-names.wav
+projects/*/final.json
+projects/*/sheet.json
+projects/*/storyboard.json
+lab/target/target_sheet.jpg

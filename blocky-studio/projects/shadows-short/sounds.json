@@ -1,0 +1,38 @@
+[
+ {
+  "t": 0,
+  "type": "whoosh"
+ },
+ {
+  "t": 0,
+  "type": "whoosh_air",
+  "gain": -3
+ },
+ {
+  "t": 3.1333333333333333,
+  "type": "whoosh"
+ },
+ {
+  "t": 10.7,
+  "type": "hit"
+ },
+ {
+  "t": 10.7,
+  "type": "thunder",
+  "gain": 2
+ },
+ {
+  "t": 13.9,
+  "type": "bell_pop",
+  "gain": -4
+ },
+ {
+  "t": 18.633333333333333,
+  "type": "hit"
+ },
+ {
+  "t": 22.7,
+  "type": "bell_pop",
+  "gain": -2
+ }
+]
